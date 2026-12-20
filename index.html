@@ -1182,6 +1182,32 @@ function showToast(msg){
   setTimeout(()=>t.classList.remove('show'),3000);
 }
 </script>
+<input id="phone" placeholder="0712345678">
+<button onclick="pay()">Pay</button>
+<p id="msg"></p>
 
+<script>
+async function pay() {
+  const msg = document.getElementById("msg");
+  const phone = document.getElementById("phone").value.trim();
+
+  const r = await fetch("/api/pay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone }),
+  });
+  const data = await r.json();
+  if (!data.reference) { msg.textContent = data.message; return; }
+
+  msg.textContent = "Check your phone and enter your M-PESA PIN...";
+  let tries = 0;
+  const timer = setInterval(async () => {
+    const s = await (await fetch("/api/status/" + data.reference)).json();
+    if (s.status === "completed") { clearInterval(timer); msg.textContent = "Payment received. Thank you!"; }
+    else if (s.status === "failed") { clearInterval(timer); msg.textContent = "Payment failed or cancelled."; }
+    else if (++tries > 30) { clearInterval(timer); msg.textContent = "Could not confirm payment. Contact support."; }
+  }, 4000);
+}
+</script>
 </body>
 </html>
